@@ -4,14 +4,14 @@ APP=virtualbox-kvm
 BIN="virtualbox" #CHANGE THIS IF THE NAME OF THE BINARY IS DIFFERENT FROM "$APP" (for example, the binary of "obs-studio" is "obs")
 audio_pkgs="alsa-lib alsa-oss alsa-plugins alsa-tools alsa-utils flac jack2 lame libogg libpipewire libpulse libvorbis mpg123 opus pipewire pipewire-alsa pipewire-audio pulseaudio pulseaudio-alsa"
 vulkan_pkgs="libdisplay-info libdrm libxcb libxshmfence llvm-libs spirv-tools vulkan-asahi vulkan-gfxstream vulkan-icd-loader vulkan-intel vulkan-mesa-implicit-layers vulkan-nouveau vulkan-radeon vulkan-swrast vulkan-tools vulkan-virtio"
-DEPENDENCES=$(echo "$audio_pkgs $vulkan_pkgs dbus libasyncns libsndfile procps-ng qt6-base" | tr ' ' '\n' | sort -u | xargs) #SYNTAX: "APP1 APP2 APP3 APP4...", LEAVE BLANK IF NO OTHER DEPENDENCIES ARE NEEDED
+DEPENDENCES=$(echo "$audio_pkgs $vulkan_pkgs dbus libasyncns libsndfile procps-ng qt6-base wqy-microhei" | tr ' ' '\n' | sort -u | xargs) #SYNTAX: "APP1 APP2 APP3 APP4...", LEAVE BLANK IF NO OTHER DEPENDENCIES ARE NEEDED
 BASICSTUFF="binutils debugedit gzip"
 COMPILERS="base-devel"
 
 # Set keywords to searchan include in names of directories and files in /usr/bin (BINSAVED), /usr/share (SHARESAVED) and /usr/lib (LIBSAVED)
 BINSAVED="kmod lsmod ldconfig"
 SHARESAVED="alsa"
-LIBSAVED="ibicui libxcb-cursor libxcb-util.so libxml pulse DBus"
+LIBSAVED="ibicui libxcb-cursor libxcb-util.so libxml pulse DBus libqgtk3.so"
 
 # Set the items you want to manually REMOVE. Complete the path in /etc/, /usr/bin/, /usr/lib/, /usr/lib/python*/ and /usr/share/ respectively.
 # The "rm" command will take into account the listed object/path and add an asterisk at the end, completing the path to be removed.
@@ -42,6 +42,19 @@ _post_installation_processes() {
 	# Workaround locale troubles (in some releases the language is not correctly detected)
 	mkdir -p AppDir/.junest/usr/lib/virtualbox/nls
 	cp -r AppDir/.junest/usr/share/virtualbox/nls/* AppDir/.junest/usr/lib/virtualbox/nls/
+
+	# 把中文 locale 放在独立目录，避免被 JuNest 挂载的宿主机 locale 目录遮住。
+	install -d AppDir/.junest/usr/lib/virtualbox/locale || exit 1
+	# 复制与包内 glibc 匹配的 locale 数据。
+	cp -a archlinux/.junest/usr/lib/locale/zh_CN.utf8 AppDir/.junest/usr/lib/virtualbox/locale/ || exit 1
+
+	# 把中文后备字体放到 Fontconfig 扫描且不被宿主字体目录遮住的位置。
+	install -Dm644 archlinux/.junest/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc AppDir/.junest/usr/local/share/fonts/wqy-microhei.ttc || exit 1
+	# 随字体保留许可文本和字体例外条款。
+	install -Dm644 -t AppDir/.junest/usr/share/licenses/wqy-microhei \
+		archlinux/.junest/usr/share/licenses/wqy-microhei/FONTEXCEPTION \
+		archlinux/.junest/usr/share/licenses/spdx/Apache-2.0.txt \
+		archlinux/.junest/usr/share/licenses/spdx/GPL-3.0-or-later.txt || exit 1
 
 	# Add guest additions
 	if ! test -f ./VBoxGuestAdditions.iso; then
@@ -130,6 +143,11 @@ _enable_chaoticaur
 
 [ -f ../archimage-builder.sh ] && source ../archimage-builder.sh install "$@"
 
+# 在构建环境的 JuNest 中生成独立的简体中文 UTF-8 locale。
+mkdir -p .junest/usr/lib/locale/zh_CN.utf8 || exit 1
+# 生成目录格式的 locale，供 AppImage 内的 LOCPATH 使用。
+_JUNEST_CMD -- localedef --no-archive -i zh_CN -f UTF-8 /usr/lib/locale/zh_CN.utf8 || exit 1
+
 cd ..
 
 ##########################################################################################################################################################
@@ -211,12 +229,23 @@ VBoxUSB_enable() {
     printf "\nIt is recommended that you reboot for the changes to take effect.\n"
 }
 
+# 为图形进程提供包内的简体中文 locale 和深色配色。
+Run_gui() (
+    gui_program=$1
+    shift
+    # 进入 JuNest 后再使用包内 locale，VirtualBox 已保存的界面语言优先。
+    # 用 Qt 的 GTK 主题插件加载深色配色，保留调用方显式设置的 GTK 主题。
+    _JUNEST_CMD -- /usr/bin/env \
+        LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh LOCPATH=/usr/lib/virtualbox/locale \
+        GTK_THEME="${GTK_THEME:-Adwaita:dark}" "$gui_program" -platformtheme gtk3 "$@"
+)
+
 case "$1" in
 '')
-      _JUNEST_CMD -- /usr/bin/virtualbox
+      Run_gui /usr/bin/virtualbox
       ;;
 'VirtualBoxVM')
-      _JUNEST_CMD -- /usr/bin/VirtualBoxVM "$@"
+      Run_gui /usr/bin/VirtualBoxVM "$@"
       ;;
 'VBoxManage')
       # 移除入口标识，将其余参数原样交给包内的 VBoxManage。
@@ -233,7 +262,7 @@ case "$1" in
       echo "VirtualBox VERSION KVM"
       ;;
 'virtualbox'|*)
-      _JUNEST_CMD -- /usr/bin/VirtualBox "$@"
+      Run_gui /usr/bin/VirtualBox "$@"
       ;;
 esac
 
