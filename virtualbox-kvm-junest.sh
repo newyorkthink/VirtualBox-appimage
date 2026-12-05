@@ -5,7 +5,7 @@ BIN="virtualbox" #CHANGE THIS IF THE NAME OF THE BINARY IS DIFFERENT FROM "$APP"
 audio_pkgs="alsa-lib alsa-oss alsa-plugins alsa-tools alsa-utils flac jack2 lame libogg libpipewire libpulse libvorbis mpg123 opus pipewire pipewire-alsa pipewire-audio pulseaudio pulseaudio-alsa"
 vulkan_pkgs="libdisplay-info libdrm libxcb libxshmfence llvm-libs spirv-tools vulkan-asahi vulkan-gfxstream vulkan-icd-loader vulkan-intel vulkan-mesa-implicit-layers vulkan-nouveau vulkan-radeon vulkan-swrast vulkan-tools vulkan-virtio"
 DEPENDENCES=$(echo "$audio_pkgs $vulkan_pkgs dbus kvantum kwindowsystem libasyncns libsndfile procps-ng qt6-base qt6-svg wqy-microhei" | tr ' ' '\n' | sort -u | xargs) #SYNTAX: "APP1 APP2 APP3 APP4...", LEAVE BLANK IF NO OTHER DEPENDENCIES ARE NEEDED
-BASICSTUFF="binutils debugedit gzip"
+BASICSTUFF="binutils debugedit gzip licenses"
 COMPILERS="base-devel"
 
 # Set keywords to searchan include in names of directories and files in /usr/bin (BINSAVED), /usr/share (SHARESAVED) and /usr/lib (LIBSAVED)
@@ -41,7 +41,9 @@ _post_installation_processes() {
 
 	# Workaround locale troubles (in some releases the language is not correctly detected)
 	mkdir -p AppDir/.junest/usr/lib/virtualbox/nls
-	cp -r AppDir/.junest/usr/share/virtualbox/nls/* AppDir/.junest/usr/lib/virtualbox/nls/
+	if [ -d AppDir/.junest/usr/share/virtualbox/nls ]; then
+		cp -r AppDir/.junest/usr/share/virtualbox/nls/. AppDir/.junest/usr/lib/virtualbox/nls/ || exit 1
+	fi
 
 	# 把中文 locale 放在独立目录，避免被 JuNest 挂载的宿主机 locale 目录遮住。
 	install -d AppDir/.junest/usr/lib/virtualbox/locale || exit 1
