@@ -4,14 +4,14 @@ APP=virtualbox-kvm
 BIN="virtualbox" #CHANGE THIS IF THE NAME OF THE BINARY IS DIFFERENT FROM "$APP" (for example, the binary of "obs-studio" is "obs")
 audio_pkgs="alsa-lib alsa-oss alsa-plugins alsa-tools alsa-utils flac jack2 lame libogg libpipewire libpulse libvorbis mpg123 opus pipewire pipewire-alsa pipewire-audio pulseaudio pulseaudio-alsa"
 vulkan_pkgs="libdisplay-info libdrm libxcb libxshmfence llvm-libs spirv-tools vulkan-asahi vulkan-gfxstream vulkan-icd-loader vulkan-intel vulkan-mesa-implicit-layers vulkan-nouveau vulkan-radeon vulkan-swrast vulkan-tools vulkan-virtio"
-DEPENDENCES=$(echo "$audio_pkgs $vulkan_pkgs dbus libasyncns libsndfile procps-ng qt6-base wqy-microhei" | tr ' ' '\n' | sort -u | xargs) #SYNTAX: "APP1 APP2 APP3 APP4...", LEAVE BLANK IF NO OTHER DEPENDENCIES ARE NEEDED
+DEPENDENCES=$(echo "$audio_pkgs $vulkan_pkgs dbus kvantum kwindowsystem libasyncns libsndfile procps-ng qt6-base qt6-svg wqy-microhei" | tr ' ' '\n' | sort -u | xargs) #SYNTAX: "APP1 APP2 APP3 APP4...", LEAVE BLANK IF NO OTHER DEPENDENCIES ARE NEEDED
 BASICSTUFF="binutils debugedit gzip"
 COMPILERS="base-devel"
 
 # Set keywords to searchan include in names of directories and files in /usr/bin (BINSAVED), /usr/share (SHARESAVED) and /usr/lib (LIBSAVED)
 BINSAVED="kmod lsmod ldconfig"
 SHARESAVED="alsa"
-LIBSAVED="ibicui libxcb-cursor libxcb-util.so libxml pulse DBus libqgtk3.so"
+LIBSAVED="ibicui libxcb-cursor libxcb-util.so libxml pulse DBus"
 
 # Set the items you want to manually REMOVE. Complete the path in /etc/, /usr/bin/, /usr/lib/, /usr/lib/python*/ and /usr/share/ respectively.
 # The "rm" command will take into account the listed object/path and add an asterisk at the end, completing the path to be removed.
@@ -234,10 +234,10 @@ Run_gui() (
     gui_program=$1
     shift
     # 进入 JuNest 后再使用包内 locale，VirtualBox 已保存的界面语言优先。
-    # 用 Qt 的 GTK 主题插件加载深色配色，保留调用方显式设置的 GTK 主题。
+    # 默认使用 Qt 6 的 Kvantum 深色样式，保留调用方显式设置的 Qt 样式。
     _JUNEST_CMD -- /usr/bin/env \
         LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh LOCPATH=/usr/lib/virtualbox/locale \
-        GTK_THEME="${GTK_THEME:-Adwaita:dark}" "$gui_program" -platformtheme gtk3 "$@"
+        QT_STYLE_OVERRIDE="${QT_STYLE_OVERRIDE:-kvantum-dark}" "$gui_program" "$@"
 )
 
 case "$1" in
