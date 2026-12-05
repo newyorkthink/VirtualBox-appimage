@@ -4,6 +4,9 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  push:
+    branches:
+      - main
   schedule:
     - cron: "0 14 1/20 * *"
   workflow_dispatch:
