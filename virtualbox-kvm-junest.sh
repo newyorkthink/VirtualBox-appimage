@@ -174,6 +174,8 @@ Show_help_message() {
     printf "\n	- Creates and installs the \"60-vboxusb.rules\" file in /etc/udev/rules.d\n"
     printf "\n  VirtualBoxVM\n"
     printf "\n	A VirtualBox command to handle Virtual Machines via command line\n\n"
+    printf "  VBoxManage <command> [arguments]\n"
+    printf "\n\tRun the bundled VirtualBox management CLI.\n\n"
 }
 
 VBoxUSB_enable() {
@@ -215,6 +217,11 @@ case "$1" in
       ;;
 'VirtualBoxVM')
       _JUNEST_CMD -- /usr/bin/VirtualBoxVM "$@"
+      ;;
+'VBoxManage')
+      # 移除入口标识，将其余参数原样交给包内的 VBoxManage。
+      shift
+      _JUNEST_CMD -- /usr/bin/VBoxManage "$@"
       ;;
 '-h'|'--help')
       Show_help_message
