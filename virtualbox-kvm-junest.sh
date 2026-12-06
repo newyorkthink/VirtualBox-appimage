@@ -242,17 +242,32 @@ Run_gui() (
         QT_STYLE_OVERRIDE="${QT_STYLE_OVERRIDE:-kvantum-dark}" "$gui_program" "$@"
 )
 
+# 命令行入口沿用调用方 locale，仅补充默认 Qt 深色样式，避免 VBoxSVC 拉起的虚拟机窗口退回浅色。
+Run_cli() (
+    cli_program=$1
+    shift
+    export QT_STYLE_OVERRIDE="${QT_STYLE_OVERRIDE:-kvantum-dark}"
+    _JUNEST_CMD -- "$cli_program" "$@"
+)
+
 case "$1" in
 '')
       Run_gui /usr/bin/virtualbox
       ;;
-'VirtualBoxVM')
+'VirtualBox'|'virtualbox')
+      # 移除入口标识，避免将其作为文件名传给图形管理器。
+      shift
+      Run_gui /usr/bin/VirtualBox "$@"
+      ;;
+'VirtualBoxVM'|'virtualboxvm')
+      # 移除入口标识，将其余参数交给包内的 VirtualBoxVM。
+      shift
       Run_gui /usr/bin/VirtualBoxVM "$@"
       ;;
-'VBoxManage')
-      # 移除入口标识，将其余参数原样交给包内的 VBoxManage。
+'VBoxManage'|'vboxmanage')
+      # 移除入口标识，将其余参数交给包内的 VBoxManage。
       shift
-      _JUNEST_CMD -- /usr/bin/VBoxManage "$@"
+      Run_cli /usr/bin/VBoxManage "$@"
       ;;
 '-h'|'--help')
       Show_help_message
@@ -263,7 +278,7 @@ case "$1" in
 '-v'|'--version')
       echo "VirtualBox VERSION KVM"
       ;;
-'virtualbox'|*)
+*)
       Run_gui /usr/bin/VirtualBox "$@"
       ;;
 esac
@@ -291,5 +306,24 @@ UPINFO="gh-releases-zsync|$GITHUB_REPOSITORY_OWNER|$REPO|$TAG|*x86_64.AppImage.z
 echo "$vboxver" > ./version
 
 [ -f ./archimage-builder.sh ] && source ./archimage-builder.sh
+
+# 覆盖 JuNest 的 insert_quotes_on_spaces，改用 POSIX 单引号转义参数，避免特殊字符被 sh -c 解析。
+test -f AppDir/.local/share/junest/lib/utils/utils.sh || exit 1
+cat <<-'HEREDOC' >> AppDir/.local/share/junest/lib/utils/utils.sh
+
+# 用 POSIX 单引号安全转义每个参数，避免 JuNest 拼接 sh -c 时破坏特殊字符。
+insert_quotes_on_spaces() {
+    local C="" i quoted sq="'"
+    for i in "$@"; do
+        quoted="${sq}${i//${sq}/${sq}\\${sq}${sq}}${sq}"
+        if [[ -z "$C" ]]; then
+            C="$quoted"
+        else
+            C="$C $quoted"
+        fi
+    done
+    printf '%s\n' "$C"
+}
+HEREDOC
 
 ARCH=x86_64 _appimagetool -u "$UPINFO" AppDir "$APPNAME"_"$vboxver"-"$ARCHIMAGE_VERSION"-x86_64.AppImage
